@@ -610,6 +610,8 @@
         </div>
         <div class="row">
           <button class="btn btn-dark btn-sm" onclick="openModal('settings-modal')">⚙ Avatar</button>
+          <button class="btn btn-dark btn-sm" onclick="exportBackup()">⬇ Backup</button>
+          <label class="btn btn-dark btn-sm" style="cursor:pointer;">⬆ Restore<input type="file" accept=".json" onchange="importBackup(event)" style="display:none;" /></label>
           <button class="btn btn-orange btn-sm" onclick="openModal('closet-modal')">👗 Closet</button>
         </div>
       </div>
@@ -2175,6 +2177,38 @@
       applySky(); applyCharacter(); renderQuote(); renderHabits(); renderTodos();
       renderRoutine(); renderCalendar(); renderStudy(); renderDeen(); renderArt();
       renderGoals(); renderSquares();
+    }
+
+    /* 1-Click Local Backup / Restore */
+    function exportBackup() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `zahraa-2027-backup-${todayKey(0)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      toast('Backup downloaded!');
+    }
+    function importBackup(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          state = { ...JSON.parse(JSON.stringify(DEFAULT_STATE)), ...parsed };
+          save();
+          rerenderAll();
+          toast('Backup restored!');
+        } catch (err) {
+          toast('Invalid backup file');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
     }
 
     window.addEventListener('DOMContentLoaded', () => {
