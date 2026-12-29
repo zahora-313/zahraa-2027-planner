@@ -2170,31 +2170,6 @@
         if (manual) toast('Pull error: ' + err.message);
       }
     }
-    async function pullFromCloud(manual) {
-      const cfg = getSyncCfg();
-      if (!cfg.url || !cfg.anon || !cfg.key) return;
-      setSyncBadge('☁ Pulling...', '#963e00');
-      try {
-        const res = await fetch(`${cfg.url}/rest/v1/planner_sync?sync_key=eq.${encodeURIComponent(cfg.key)}&select=payload,updated_at`, {
-          headers: { 'apikey': cfg.anon, 'Authorization': `Bearer ${cfg.anon}` }
-        });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        const rows = await res.json();
-        if (rows && rows[0] && rows[0].payload) {
-          state = { ...JSON.parse(JSON.stringify(DEFAULT_STATE)), ...rows[0].payload };
-          localStorage.setItem(KEY, JSON.stringify(state));
-          rerenderAll();
-          setSyncBadge('☁ Synced', 'var(--forest-dark)');
-          if (manual) toast('Synced from cloud!');
-        } else {
-          await pushToCloud(false);
-          if (manual) toast('Created cloud backup!');
-        }
-      } catch (err) {
-        setSyncBadge('☁ Offline', 'var(--burgundy)');
-        if (manual) toast('Could not pull from cloud');
-      }
-    }
 
     function rerenderAll() {
       applySky(); applyCharacter(); renderQuote(); renderHabits(); renderTodos();
