@@ -1,4 +1,4 @@
-index.html<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -2095,11 +2095,14 @@ index.html<!DOCTYPE html>
       btn.style.background = bg || 'var(--burgundy)';
     }
     function saveSyncConfig() {
+      const rawUrl = document.getElementById('sync-url').value.trim();
+      const cleanUrl = rawUrl.replace(/\/rest\/v1\/?.*$/i, '').replace(/\/+$/, '');
       const cfg = {
-        url: document.getElementById('sync-url').value.trim().replace(/\/+$/, ''),
+        url: cleanUrl,
         anon: document.getElementById('sync-anon').value.trim(),
         key: document.getElementById('sync-key').value.trim()
       };
+      document.getElementById('sync-url').value = cleanUrl;
       localStorage.setItem(SYNC_CFG_KEY, JSON.stringify(cfg));
       if (!cfg.url || !cfg.anon || !cfg.key) {
         setSyncBadge('☁ Sync: Off', 'var(--burgundy)');
@@ -2128,12 +2131,43 @@ index.html<!DOCTYPE html>
             updated_at: new Date().toISOString()
           }])
         });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
+        if (!res.ok) {
+          const errText = await res.text();
+          throw new Error(`HTTP ${res.status}: ${errText.slice(0, 60)}`);
+        }
         setSyncBadge('☁ Synced', 'var(--forest-dark)');
         if (manual) toast('Pushed to cloud!');
       } catch (err) {
         setSyncBadge('☁ Offline', 'var(--burgundy)');
-        if (manual) toast('Sync failed: check URL/key');
+        if (manual) toast('Push error: ' + err.message);
+      }
+    }
+    async function pullFromCloud(manual) {
+      const cfg = getSyncCfg();
+      if (!cfg.url || !cfg.anon || !cfg.key) return;
+      setSyncBadge('☁ Pulling...', '#963e00');
+      try {
+        const res = await fetch(`${cfg.url}/rest/v1/planner_sync?sync_key=eq.${encodeURIComponent(cfg.key)}&select=payload,updated_at`, {
+          headers: { 'apikey': cfg.anon, 'Authorization': `Bearer ${cfg.anon}` }
+        });
+        if (!res.ok) {
+          const errText = await res.text();
+          throw new Error(`HTTP ${res.status}: ${errText.slice(0, 60)}`);
+        }
+        const rows = await res.json();
+        if (rows && rows[0] && rows[0].payload) {
+          state = { ...JSON.parse(JSON.stringify(DEFAULT_STATE)), ...rows[0].payload };
+          localStorage.setItem(KEY, JSON.stringify(state));
+          rerenderAll();
+          setSyncBadge('☁ Synced', 'var(--forest-dark)');
+          if (manual) toast('Synced from cloud!');
+        } else {
+          await pushToCloud(false);
+          if (manual) toast('Created cloud backup!');
+        }
+      } catch (err) {
+        setSyncBadge('☁ Offline', 'var(--burgundy)');
+        if (manual) toast('Pull error: ' + err.message);
       }
     }
     async function pullFromCloud(manual) {
